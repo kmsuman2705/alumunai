@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -12,7 +13,8 @@ from ..mailer import send_email
 from ..models import AlumniProfile, PasswordResetToken, RegStatus, Role, School, User, utcnow
 from ..schemas import (ChangePasswordIn, ForgotIn, GoogleIn, LoginIn, RegisterIn, ResetIn,
                        UserOut)
-from ..security import (COOKIE_NAME, create_access_token, hash_password, hash_reset_token,
+from ..security import (COOKIE_NAME, REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH, create_access_token,
+                        create_refresh_token, decode_refresh_token, hash_password, hash_reset_token,
                         new_reset_token, verify_password)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -23,11 +25,22 @@ logger = logging.getLogger("auth")
 _DUMMY_HASH = hash_password("not-a-real-password-1")
 
 
-def _set_session(response: Response, user: User) -> None:
+def _set_access_cookie(response: Response, user: User) -> None:
     response.set_cookie(
         COOKIE_NAME, create_access_token(user.id),
         max_age=settings.access_token_minutes * 60,
         httponly=True, secure=not settings.is_local, samesite="lax", path="/",
+    )
+
+
+def _set_session(response: Response, user: User) -> None:
+    _set_access_cookie(response, user)
+    # Long-lived cookie, sent only to the refresh endpoint. Stateless, so it cannot be revoked individually:
+    # deactivating or un-approving the user is what stops refreshing (checked in /auth/refresh).
+    response.set_cookie(
+        REFRESH_COOKIE_NAME, create_refresh_token(user.id),
+        max_age=settings.refresh_token_days * 86400,
+        httponly=True, secure=not settings.is_local, samesite="strict", path=REFRESH_COOKIE_PATH,
     )
 
 
@@ -97,6 +110,10 @@ def verify_google_credential(credential: str) -> dict:
         return id_token.verify_oauth2_token(credential, g_requests.Request(), settings.google_client_id)
     except ValueError:
         raise HTTPException(401, "Invalid Google credential")
+    except Exception:
+        # e.g. Google's certificates cannot be fetched; details stay in the server log
+        logger.warning("Google credential verification unavailable", exc_info=True)
+        raise HTTPException(503, "Google sign-in is temporarily unavailable")
 
 
 @router.post("/google", response_model=UserOut)
@@ -129,17 +146,35 @@ def google_login(data: GoogleIn, response: Response, db: Session = Depends(get_d
                 last_name=info.get("family_name") or "", phone=data.phone, role=data.role,
                 status=RegStatus.PENDING.value, school_id=data.school_id)
     db.add(user)
-    db.flush()
-    _add_batch_profile(db, user, data)
-    db.commit()
+    try:
+        db.flush()
+        _add_batch_profile(db, user, data)
+        db.commit()
+    except IntegrityError:
+        # A concurrent first sign-in with the same account won the race
+        db.rollback()
+        raise HTTPException(409, "An account with this email already exists")
     db.refresh(user)
     response.status_code = 201
+    return user
+
+
+@router.post("/refresh", response_model=UserOut)
+def refresh(request: Request, response: Response, db: Session = Depends(get_db)):
+    """Issues a new access cookie from the refresh cookie. Cookie only: never read from a header."""
+    token = request.cookies.get(REFRESH_COOKIE_NAME)
+    user_id = decode_refresh_token(token) if token else None
+    user = db.get(User, user_id) if user_id else None
+    if not user or not user.is_active or user.status != RegStatus.APPROVED.value:
+        raise HTTPException(401, "Not authenticated")
+    _set_access_cookie(response, user)
     return user
 
 
 @router.post("/logout", status_code=204)
 def logout(response: Response):
     response.delete_cookie(COOKIE_NAME, path="/")
+    response.delete_cookie(REFRESH_COOKIE_NAME, path=REFRESH_COOKIE_PATH)
 
 
 @router.get("/me", response_model=UserOut)

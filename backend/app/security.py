@@ -11,6 +11,9 @@ from .config import get_settings
 settings = get_settings()
 ALGORITHM = "HS256"
 COOKIE_NAME = "sp_session"
+REFRESH_COOKIE_NAME = "sp_refresh"
+# The refresh cookie is only ever sent to this endpoint (the API is mounted under /api)
+REFRESH_COOKIE_PATH = "/api/auth/refresh"
 
 
 def hash_password(password: str) -> str:
@@ -26,17 +29,36 @@ def verify_password(password: str, hashed: Optional[str]) -> bool:
         return False
 
 
-def create_access_token(user_id: int) -> str:
-    exp = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_minutes)
-    return jwt.encode({"sub": str(user_id), "exp": exp}, settings.secret_key, algorithm=ALGORITHM)
+def _create_token(user_id: int, typ: str, lifetime: timedelta) -> str:
+    exp = datetime.now(timezone.utc) + lifetime
+    return jwt.encode({"sub": str(user_id), "typ": typ, "exp": exp}, settings.secret_key, algorithm=ALGORITHM)
 
 
-def decode_access_token(token: str) -> Optional[int]:
+def _decode_token(token: str, typ: str) -> Optional[int]:
+    """The token type is enforced so a refresh token can never be used as an access token or vice versa."""
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
+        if payload.get("typ") != typ:
+            return None
         return int(payload["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
+
+
+def create_access_token(user_id: int) -> str:
+    return _create_token(user_id, "access", timedelta(minutes=settings.access_token_minutes))
+
+
+def decode_access_token(token: str) -> Optional[int]:
+    return _decode_token(token, "access")
+
+
+def create_refresh_token(user_id: int) -> str:
+    return _create_token(user_id, "refresh", timedelta(days=settings.refresh_token_days))
+
+
+def decode_refresh_token(token: str) -> Optional[int]:
+    return _decode_token(token, "refresh")
 
 
 def new_reset_token() -> tuple:

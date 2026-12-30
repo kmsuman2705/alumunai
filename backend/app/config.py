@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     # REQUIRED. Generate with: python -c "import secrets; print(secrets.token_urlsafe(64))"
     secret_key: str = Field(min_length=32)
     access_token_minutes: int = 60
+    # Lifetime of the refresh cookie. Refresh tokens are stateless, so they cannot be revoked individually
+    refresh_token_days: int = 7
 
     # Database: SQLite locally, PostgreSQL (RDS) on AWS
     database_url: str = "sqlite:///./data/schoolportal.db"
