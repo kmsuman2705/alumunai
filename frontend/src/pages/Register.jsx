@@ -9,6 +9,17 @@ import { Alert } from '../components/ui.jsx';
 const CLASSES = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th (Intermediate 1st year)', '12th (Intermediate 2nd year)'];
 const blank = (v) => (typeof v === 'string' ? v.trim() : v) || null;
 
+/** Name and e-mail from the Google ID token, for display only. The server verifies the token and uses its own copy. */
+function googleProfile(credential) {
+  try {
+    const b64 = credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const p = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+    return { email: p.email || '', first_name: p.given_name || '', last_name: p.family_name || '' };
+  } catch {
+    return null;
+  }
+}
+
 export default function Register() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -98,6 +109,16 @@ export default function Register() {
           <option value="STUDENT">Student</option>
           <option value="ALUMNI">Alumnus / Alumna</option>
         </select>
+        {googleCredential && googleProfile(googleCredential) && (
+          <>
+            <div className="grid2">
+              <div><label className="lbl">First name</label><input readOnly value={googleProfile(googleCredential).first_name} /></div>
+              <div><label className="lbl">Last name</label><input readOnly value={googleProfile(googleCredential).last_name} /></div>
+            </div>
+            <label className="lbl">Email</label>
+            <input type="email" readOnly value={googleProfile(googleCredential).email} />
+          </>
+        )}
         {!googleCredential && (
           <>
             <div className="grid2">
