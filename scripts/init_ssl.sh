@@ -13,7 +13,7 @@ mkdir -p certbot/conf certbot/www
 docker compose up -d
 sleep 3
 
-docker compose run --rm --entrypoint "" certbot certonly \
+docker compose run --rm --entrypoint certbot certbot certonly \
   --webroot --webroot-path=/var/www/certbot \
   --email "$ADMIN_EMAIL" --agree-tos --no-eff-email \
   -d "$DOMAIN"
