@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Container entrypoint. Binds uvicorn to the container's own private IP (e.g. the ECS task ENI)
-instead of 0.0.0.0, so the service is reachable by the load balancer but not on every interface."""
+"""Container entrypoint.
+
+By default uvicorn binds to the container's own private IP (e.g. an ECS task ENI),
+so on Fargate the service is reachable by the load balancer but not on every
+interface. Set BIND_HOST=0.0.0.0 when running behind Docker Compose / Nginx on a
+single host (Lightsail), where the container gets its own bridge network.
+"""
 import os
 import socket
 

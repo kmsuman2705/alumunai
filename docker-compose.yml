@@ -1,0 +1,95 @@
+# Lightsail production stack.
+#   cp .env.deploy.example .env   (then edit DOMAIN + SECRET_KEY)
+#   docker compose build
+#   docker compose up -d
+#   docker compose down
+#
+# Only ports 80/443 are public. FastAPI is reachable solely through nginx on the
+# same origin, so HttpOnly session cookies work without CORS or cross-site issues.
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: schoolportal-backend:latest
+    restart: unless-stopped
+    environment:
+      BIND_HOST: 0.0.0.0
+      PORT: 8000
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-60}
+      REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-7}
+      # Persistent SQLite file + uploads on the named volume backend_data.
+      DATABASE_URL: sqlite:////app/data/schoolportal.db
+      UPLOAD_DIR: /app/data/uploads
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-false}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-ap-south-1}
+      S3_PREFIX: ${S3_PREFIX:-uploads}
+      FRONTEND_URL: ${FRONTEND_URL:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - backend_data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    # Not published to the host: nginx reaches it over the compose network.
+    expose:
+      - "8000"
+    networks:
+      - portal
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE: /api
+    image: schoolportal-web:latest
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:-_}
+      SSL_ENABLED: ${SSL_ENABLED:-false}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt:ro
+      - ./certbot/www:/var/www/certbot:ro
+    networks:
+      - portal
+
+  # Renews certificates every 12 hours; the web container reloads nginx when
+  # the certificate files on the shared volume change.
+  certbot:
+    image: certbot/certbot:latest
+    restart: unless-stopped
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --quiet; sleep 12h & wait $${!}; done;'"
+    networks:
+      - portal
+
+volumes:
+  backend_data:
+
+networks:
+  portal:
+    driver: bridge

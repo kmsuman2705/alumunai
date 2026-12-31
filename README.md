@@ -14,7 +14,30 @@ React (Vite) front end + FastAPI back end for managing schools, alumni networks 
 Documentation
 
 * [User guide for every role](docs/USER_GUIDE.md)
-* [Deploying on AWS (services, dependencies, step-by-step)](docs/DEPLOY_AWS.md)
+* [Deploying on AWS Lightsail with Docker Compose (single server)](docs/DEPLOY_LIGHTSAIL.md)
+* [Deploying on AWS (S3 + CloudFront + ECS Fargate + RDS)](docs/DEPLOY_AWS.md)
+
+## Deploy on AWS Lightsail (Docker Compose)
+
+Single VM, Nginx (HTTPS + React) + FastAPI, SQLite and uploads on a persistent volume. One command does
+everything — generates `.env` with random secrets, configures the domain's DNS, builds/starts containers,
+issues HTTPS and creates the first admin:
+
+```bash
+./scripts/setup_lightsail.sh schoolalumuni.suwebsolutions.com   # default domain if omitted
+```
+
+Or step by step:
+
+```bash
+cp .env.deploy.example .env      # set DOMAIN, SECRET_KEY, FRONTEND_URL, ADMIN_PASSWORD
+./scripts/deploy.sh up           # docker compose build && docker compose up -d
+./scripts/init_ssl.sh            # first Let's Encrypt certificate
+./scripts/create_admin.sh admin@yourdomain.org
+./scripts/deploy.sh down         # stop containers (data is kept)
+```
+
+See [docs/DEPLOY_LIGHTSAIL.md](docs/DEPLOY_LIGHTSAIL.md) for the full Lightsail setup.
 
 ## Features by role
 
@@ -108,9 +131,11 @@ backend/app/        main.py, config.py, models.py, schemas.py, security.py, stor
                     create_admin.py, routers/ (auth, locations, schools, content, events, alumni,
                     registrations, headmasters, needs, offerings, admin, media)
 backend/tests/      API tests
-backend/Dockerfile  container image for AWS (Red Hat UBI minimal, non-root)
+backend/Dockerfile  FastAPI container image (python:3.11-slim, non-root)
+frontend/Dockerfile React production build + nginx reverse proxy for Lightsail
+docker-compose.yml  Lightsail production stack (backend + web + certbot)
 frontend/src/       pages/, components/ (ResourceManager, ImageUpload, LocationSelect, SchoolPicker …)
-scripts/            setup_local.sh, run_backend.sh, run_frontend.sh
+scripts/            setup_local.sh, run_backend.sh, run_frontend.sh, setup_lightsail.sh, deploy.sh, init_ssl.sh, create_admin.sh
 docs/               USER_GUIDE.md, DEPLOY_AWS.md
 ```
 

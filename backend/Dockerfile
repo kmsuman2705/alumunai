@@ -1,20 +1,27 @@
-# Backend image (FastAPI). Base image comes from Red Hat's registry:
-#   podman login registry.redhat.io   (free Red Hat account)
-FROM registry.redhat.io/ubi9/ubi-minimal:latest
+# Backend image (FastAPI). Public base image: no registry login needed on Lightsail.
+FROM python:3.11-slim
 
-RUN microdnf install -y --nodocs python3.11 python3.11-pip shadow-utils \
-    && microdnf clean all \
-    && useradd --uid 1001 --no-create-home --shell /sbin/nologin appuser
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8000 \
+    BIND_HOST=0.0.0.0
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --uid 1001 --create-home --shell /usr/sbin/nologin appuser
 
 WORKDIR /app
 COPY requirements.txt .
-RUN python3.11 -m pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=1001:1001 app ./app
 COPY --chown=1001:1001 entrypoint.py .
 
-# Non-root; run with a read-only root filesystem (images live in S3, database in RDS)
+# Data (SQLite DB + local uploads) lives in a mounted volume owned by uid 1001.
+RUN mkdir -p /app/data && chown -R 1001:1001 /app
 USER 1001
-ENV PYTHONUNBUFFERED=1 PORT=8000
 EXPOSE 8000
-CMD ["python3.11", "entrypoint.py"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT}/api/health" || exit 1
+CMD ["python", "entrypoint.py"]
