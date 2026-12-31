@@ -1,12 +1,14 @@
 #!/bin/sh
 # Renders the nginx server block for the configured domain, then starts nginx.
-# SSL_ENABLED=false serves plain HTTP (needed for the first certbot run).
+# HTTPS is used only when SSL_ENABLED=true AND the certificate exists;
+# otherwise plain HTTP is served (needed for the first certbot run).
 set -eu
 
 export DOMAIN="${DOMAIN:-_}"
-TEMPLATE="/etc/nginx/templates/nginx-https.conf.template"
-if [ "${SSL_ENABLED:-true}" = "false" ]; then
-  TEMPLATE="/etc/nginx/templates/nginx-http.conf.template"
+CERT="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
+TEMPLATE="/etc/nginx/templates/nginx-http.conf.template"
+if [ "${SSL_ENABLED:-false}" = "true" ] && [ -f "$CERT" ]; then
+  TEMPLATE="/etc/nginx/templates/nginx-https.conf.template"
 fi
 
 envsubst '${DOMAIN}' < "$TEMPLATE" > /etc/nginx/conf.d/portal.conf
@@ -15,7 +17,7 @@ envsubst '${DOMAIN}' < "$TEMPLATE" > /etc/nginx/conf.d/portal.conf
 (
   while :; do
     sleep 6h
-    if [ -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]; then
+    if [ -f "$CERT" ] && [ "${SSL_ENABLED:-false}" = "true" ]; then
       nginx -s reload || true
     fi
   done
