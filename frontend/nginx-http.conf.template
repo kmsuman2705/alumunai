@@ -1,4 +1,9 @@
 # Plain-HTTP config used only until a Let's Encrypt certificate is obtained.
+upstream api_backend {
+    server backend:8000;
+    keepalive 16;
+}
+
 server {
     listen 80;
     listen [::]:80;
