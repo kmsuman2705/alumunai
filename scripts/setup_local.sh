@@ -17,10 +17,16 @@ cd "$ROOT/backend"
 .venv/bin/pip install --quiet -r requirements-dev.txt
 
 if [ ! -f .env ]; then
-  SECRET="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(64))')"
-  sed "s|^SECRET_KEY=.*|SECRET_KEY=${SECRET}|" .env.example > .env
+  rand() { .venv/bin/python -c "import secrets; print(secrets.token_urlsafe($1))"; }
+  sed -e "s|^SECRET_KEY=.*|SECRET_KEY=$(rand 64)|" \
+      -e "s|^SEED_ADMIN_PASSWORD=.*|SEED_ADMIN_PASSWORD=$(rand 12)|" \
+      -e "s|^SEED_MEO_PASSWORD=.*|SEED_MEO_PASSWORD=$(rand 12)|" \
+      -e "s|^SEED_HEADMASTER_PASSWORD=.*|SEED_HEADMASTER_PASSWORD=$(rand 12)|" \
+      -e "s|^SEED_STUDENT_PASSWORD=.*|SEED_STUDENT_PASSWORD=$(rand 12)|" \
+      -e "s|^SEED_ALUMNI_PASSWORD=.*|SEED_ALUMNI_PASSWORD=$(rand 12)|" \
+      .env.example > .env
   chmod 600 .env
-  echo "Created backend/.env with a newly generated SECRET_KEY"
+  echo "Created backend/.env with a newly generated SECRET_KEY and random sample-user passwords (SEED_*_PASSWORD)"
 fi
 
 echo "==> Frontend"

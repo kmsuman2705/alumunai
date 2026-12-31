@@ -12,6 +12,12 @@ os.environ.update({
     "ENVIRONMENT": "local",
     "STORAGE_BACKEND": "local",
     "GOOGLE_CLIENT_ID": "test-client-id",
+    # Sample-user passwords for the test database only (the tests log in with these)
+    "SEED_ADMIN_PASSWORD": "admin@123",
+    "SEED_MEO_PASSWORD": "meo@123",
+    "SEED_HEADMASTER_PASSWORD": "headmaster@123",
+    "SEED_STUDENT_PASSWORD": "student@123",
+    "SEED_ALUMNI_PASSWORD": "alumni@123",
 })
 
 import pytest  # noqa: E402

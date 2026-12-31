@@ -44,6 +44,12 @@ class Settings(BaseSettings):
 
     # Sample users + test school (only honoured when environment == "local")
     seed_sample_data: bool = False
+    # Passwords of the sample users, one per role. Required only when a sample user has to be created.
+    seed_admin_password: Optional[str] = None
+    seed_meo_password: Optional[str] = None
+    seed_headmaster_password: Optional[str] = None
+    seed_student_password: Optional[str] = None
+    seed_alumni_password: Optional[str] = None
 
     @property
     def is_local(self) -> bool:

@@ -1,6 +1,6 @@
 """Idempotent seeding. Locations are always seeded; sample users/content only when
-ENVIRONMENT=local and SEED_SAMPLE_DATA=true. The demo credentials below are for local
-development only and MUST NOT exist in production."""
+ENVIRONMENT=local and SEED_SAMPLE_DATA=true. Sample users are for local development only and
+MUST NOT exist in production. Their passwords come from the SEED_*_PASSWORD settings, never from code."""
 import logging
 from datetime import date, timedelta
 
@@ -19,18 +19,26 @@ settings = get_settings()
 KONASEEMA = "Dr. B. R. Ambedkar Konaseema"
 MAMIDIKUDURU = "Mamidikuduru"
 
-# (email, password, first, last, role, status)
+# (email, first, last, role, status)
 SAMPLE_USERS = [
-    ("admin@schoolalumni.edu.in", "admin@123", "System", "Admin", Role.ADMIN, RegStatus.APPROVED),
-    ("meo@district.edu.in", "meo@123", "District", "Coordinator", Role.MEO, RegStatus.APPROVED),
-    ("headmaster@ghshyd.edu.in", "headmaster@123", "Ramesh", "Kumar", Role.HEADMASTER, RegStatus.APPROVED),
-    ("student1@alumni.edu.in", "student@123", "Anil", "Varma", Role.STUDENT, RegStatus.APPROVED),
-    ("student2@alumni.edu.in", "student@123", "Sneha", "Reddy", Role.STUDENT, RegStatus.APPROVED),
-    ("alumni1@alumni.edu.in", "alumni@123", "Kiran", "Raju", Role.ALUMNI, RegStatus.APPROVED),
-    ("alumni2@alumni.edu.in", "alumni@123", "Lakshmi", "Devi", Role.ALUMNI, RegStatus.APPROVED),
+    ("admin@schoolalumni.edu.in", "System", "Admin", Role.ADMIN, RegStatus.APPROVED),
+    ("meo@district.edu.in", "District", "Coordinator", Role.MEO, RegStatus.APPROVED),
+    ("headmaster@ghshyd.edu.in", "Ramesh", "Kumar", Role.HEADMASTER, RegStatus.APPROVED),
+    ("student1@alumni.edu.in", "Anil", "Varma", Role.STUDENT, RegStatus.APPROVED),
+    ("student2@alumni.edu.in", "Sneha", "Reddy", Role.STUDENT, RegStatus.APPROVED),
+    ("alumni1@alumni.edu.in", "Kiran", "Raju", Role.ALUMNI, RegStatus.APPROVED),
+    ("alumni2@alumni.edu.in", "Lakshmi", "Devi", Role.ALUMNI, RegStatus.APPROVED),
     # Waiting for the headmaster, so the approval workflow can be demonstrated immediately
-    ("pending.student@alumni.edu.in", "student@123", "Pavan", "Kalyan", Role.STUDENT, RegStatus.PENDING),
+    ("pending.student@alumni.edu.in", "Pavan", "Kalyan", Role.STUDENT, RegStatus.PENDING),
 ]
+
+
+def _sample_password(role: Role) -> str:
+    name = f"SEED_{role.value}_PASSWORD"
+    value = getattr(settings, name.lower())
+    if not value:
+        raise RuntimeError(f"{name} is not set. Set it in backend/.env (see .env.example) to create the sample users")
+    return value
 
 
 def seed_locations(db: Session) -> None:
@@ -71,10 +79,10 @@ def seed_sample_data(db: Session) -> None:
         db.flush()
 
     users = {}
-    for email, pwd, first, last, role, status in SAMPLE_USERS:
+    for email, first, last, role, status in SAMPLE_USERS:
         u = db.scalar(select(User).where(User.email == email))
         if not u:
-            u = User(email=email, password_hash=hash_password(pwd), first_name=first, last_name=last,
+            u = User(email=email, password_hash=hash_password(_sample_password(role)), first_name=first, last_name=last,
                      role=role.value, status=status.value, is_active=True,
                      school_id=None if role in (Role.ADMIN, Role.MEO) else school.id,
                      district_id=district.id if role == Role.MEO else None,
