@@ -13,7 +13,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-DOMAIN="${1:-${DOMAIN:-schoolalumuni.suwebsolutions.com}}"
+if [[ -n "${1:-}" ]]; then
+  DOMAIN="$1"
+else
+  DOMAIN="${DOMAIN:-schoolalumuni.suwebsolutions.com}"
+fi
 ADMIN_EMAIL="${ADMIN_EMAIL:-admin@${DOMAIN}}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
 # Route 53 hosted zone to update automatically (optional).
@@ -73,7 +77,9 @@ set_env SEED_SAMPLE_DATA "false"
 set_env SSL_ENABLED     "false"
 
 # --- 3. Point the domain at this server's public IP -------------------------
-PUBLIC_IP="${PUBLIC_IP:-$(curl -fsS https://api.ipify.org 2>/dev/null || curl -fsS https://checkip.amazonaws.com 2>/dev/null || true)}"
+if [[ -z "${PUBLIC_IP:-}" ]]; then
+  PUBLIC_IP="$(curl -fsS https://api.ipify.org 2>/dev/null || curl -fsS https://checkip.amazonaws.com 2>/dev/null || true)"
+fi
 
 if [[ -n "${ROUTE53_ZONE_ID}" ]]; then
   command -v aws >/dev/null || { echo "aws CLI is required for ROUTE53_ZONE_ID." >&2; exit 1; }
@@ -86,7 +92,11 @@ if [[ -n "${ROUTE53_ZONE_ID}" ]]; then
 else
   echo
   echo "==> DNS: create an A record for ${DOMAIN} pointing to this server's public IP:"
-  echo "      ${DOMAIN}   A   ${PUBLIC_IP:-<this server's Lightsail static IP>}"
+  if [[ -n "${PUBLIC_IP}" ]]; then
+    echo "      ${DOMAIN}   A   ${PUBLIC_IP}"
+  else
+    echo "      ${DOMAIN}   A   <Lightsail static IP>"
+  fi
   echo "    (If your DNS is hosted in Route 53, rerun with ROUTE53_ZONE_ID=Z... to do this automatically.)"
   echo
   read -r -p "Press Enter once DNS has propagated (or Ctrl+C to set it up first)... " _
