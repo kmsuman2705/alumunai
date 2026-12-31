@@ -44,16 +44,21 @@ Open <http://localhost:5173>. The Vite dev server proxies `/api` to the back end
 ### Sample users (local only)
 
 Created automatically when `ENVIRONMENT=local` and `SEED_SAMPLE_DATA=true` (the defaults in `.env.example`).
-They are **never** created in production.
+They are **never** created in production. Their passwords are not in the code: they come from the
+`SEED_*_PASSWORD` settings in `backend/.env` (`setup_local.sh` fills them with random values). If you create
+`.env` by hand, set all five before the first start, otherwise the API stops with a message naming the missing one.
 
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | `admin@schoolalumni.edu.in` | `admin@123` |
-| MEO (Dr. B. R. Ambedkar Konaseema) | `meo@district.edu.in` | `meo@123` |
-| Headmaster (S G G Z P High School) | `headmaster@ghshyd.edu.in` | `headmaster@123` |
-| Student | `student1@alumni.edu.in`, `student2@alumni.edu.in` | `student@123` |
-| Alumni | `alumni1@alumni.edu.in` (contact visible), `alumni2@alumni.edu.in` (contact private) | `alumni@123` |
-| Student awaiting approval | `pending.student@alumni.edu.in` | `student@123` |
+| Role | Email | Password setting |
+|------|-------|------------------|
+| Admin | `admin@schoolalumni.edu.in` | `SEED_ADMIN_PASSWORD` |
+| MEO (Dr. B. R. Ambedkar Konaseema) | `meo@district.edu.in` | `SEED_MEO_PASSWORD` |
+| Headmaster (S G G Z P High School) | `headmaster@ghshyd.edu.in` | `SEED_HEADMASTER_PASSWORD` |
+| Student | `student1@alumni.edu.in`, `student2@alumni.edu.in` | `SEED_STUDENT_PASSWORD` |
+| Alumni | `alumni1@alumni.edu.in` (contact visible), `alumni2@alumni.edu.in` (contact private) | `SEED_ALUMNI_PASSWORD` |
+| Student awaiting approval | `pending.student@alumni.edu.in` | `SEED_STUDENT_PASSWORD` |
+
+Passwords are applied when a user is first created. Changing a setting later does not change existing users;
+delete `backend/data/` to reseed.
 
 Test school created with the samples: **S G G Z P High School**, Mamidikuduru, Mamidikuduru mandal,
 Dr. B. R. Ambedkar Konaseema district, Andhra Pradesh, India (staff, facilities, news, an event and a donor included).

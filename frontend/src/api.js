@@ -17,6 +17,21 @@ export class ApiError extends Error {
   }
 }
 
+// Endpoints whose 401 means "wrong credentials" or "no session", never "expired access token"
+const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/google'];
+let refreshing = null;
+
+/** Asks the server for a new access cookie. Concurrent callers share one request. */
+function refreshSession() {
+  if (!refreshing) {
+    refreshing = fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })
+      .then((r) => r.ok)
+      .catch(() => false)
+      .finally(() => { refreshing = null; });
+  }
+  return refreshing;
+}
+
 export async function api(path, { method = 'GET', body, params, form } = {}) {
   let url = BASE + path;
   if (params) {
@@ -34,7 +49,11 @@ export async function api(path, { method = 'GET', body, params, form } = {}) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
-  const res = await fetch(url, opts);
+  let res = await fetch(url, opts);
+  // Expired access token: refresh once and retry the request once
+  if (res.status === 401 && !NO_REFRESH.includes(path) && (await refreshSession())) {
+    res = await fetch(url, opts);
+  }
   if (res.status === 204) return null;
   let data = null;
   try {

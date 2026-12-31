@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     # REQUIRED. Generate with: python -c "import secrets; print(secrets.token_urlsafe(64))"
     secret_key: str = Field(min_length=32)
     access_token_minutes: int = 60
+    # Lifetime of the refresh cookie. Refresh tokens are stateless, so they cannot be revoked individually
+    refresh_token_days: int = 7
 
     # Database: SQLite locally, PostgreSQL (RDS) on AWS
     database_url: str = "sqlite:///./data/schoolportal.db"
@@ -42,6 +44,12 @@ class Settings(BaseSettings):
 
     # Sample users + test school (only honoured when environment == "local")
     seed_sample_data: bool = False
+    # Passwords of the sample users, one per role. Required only when a sample user has to be created.
+    seed_admin_password: Optional[str] = None
+    seed_meo_password: Optional[str] = None
+    seed_headmaster_password: Optional[str] = None
+    seed_student_password: Optional[str] = None
+    seed_alumni_password: Optional[str] = None
 
     @property
     def is_local(self) -> bool:
