@@ -121,12 +121,16 @@ if ! getent hosts "${DOMAIN}" >/dev/null 2>&1; then
 fi
 
 # --- 5. HTTPS via Let's Encrypt --------------------------------------------
-echo "==> Requesting Let's Encrypt certificate"
 mkdir -p certbot/conf certbot/www
-docker compose run --rm --entrypoint certbot certbot certonly \
-  --webroot --webroot-path=/var/www/certbot \
-  --email "${ADMIN_EMAIL}" --agree-tos --no-eff-email \
-  -d "${DOMAIN}"
+if [ -f "certbot/conf/live/${DOMAIN}/fullchain.pem" ]; then
+  echo "==> Certificate already exists for ${DOMAIN}; skipping certbot"
+else
+  echo "==> Requesting Let's Encrypt certificate"
+  docker compose run --rm --entrypoint certbot certbot certonly \
+    --webroot --webroot-path=/var/www/certbot \
+    --email "${ADMIN_EMAIL}" --agree-tos --no-eff-email \
+    -d "${DOMAIN}"
+fi
 
 set_env SSL_ENABLED "true"
 docker compose up -d --force-recreate web

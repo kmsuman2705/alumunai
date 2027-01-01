@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     smtp_password: Optional[str] = None
     smtp_from: str = "noreply@schoolalumni.edu.in"
 
+    # First administrator, created automatically on startup in production when no admin exists yet.
+    # Set ADMIN_EMAIL and ADMIN_PASSWORD in .env (docker-compose.yml passes them to the backend).
+    admin_email: Optional[str] = None
+    admin_password: Optional[str] = None
+    admin_first_name: str = "Admin"
+
     # Sample users + test school (only honoured when environment == "local")
     seed_sample_data: bool = False
     # Passwords of the sample users, one per role. Required only when a sample user has to be created.

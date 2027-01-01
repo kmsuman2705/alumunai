@@ -13,10 +13,14 @@ mkdir -p certbot/conf certbot/www
 docker compose up -d
 sleep 3
 
-docker compose run --rm --entrypoint certbot certbot certonly \
-  --webroot --webroot-path=/var/www/certbot \
-  --email "$ADMIN_EMAIL" --agree-tos --no-eff-email \
-  -d "$DOMAIN"
+if [ -f "certbot/conf/live/${DOMAIN}/fullchain.pem" ]; then
+  echo "Certificate already exists for ${DOMAIN}; skipping certbot."
+else
+  docker compose run --rm --entrypoint certbot certbot certonly \
+    --webroot --webroot-path=/var/www/certbot \
+    --email "$ADMIN_EMAIL" --agree-tos --no-eff-email \
+    -d "$DOMAIN"
+fi
 
 # Enable the HTTPS nginx config
 sed -i 's/^SSL_ENABLED=.*/SSL_ENABLED=true/' .env

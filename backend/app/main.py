@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, text
 
 from . import models  # noqa: F401  (registers tables)
+from .bootstrap import run as run_bootstrap
 from .config import get_settings
 from .database import Base, SessionLocal, engine
 from .routers import (admin, alumni, auth, content, events, headmasters, locations, media, needs, offerings,
@@ -61,6 +62,7 @@ async def lifespan(_: FastAPI):
     _add_missing_columns()
     with SessionLocal() as db:
         run_seed(db)
+    run_bootstrap()
     yield
 
 

@@ -94,9 +94,14 @@ reloads when they change.
 
 Before running this, make sure DNS for `DOMAIN` resolves to the Lightsail static IP and ports 80/443 are open.
 
-## 5. Create the first administrator
+## 5. Administrator (created automatically)
 
-Sample users are disabled in production. Run:
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env` are passed to the backend, which creates the first
+administrator automatically on startup (idempotent — existing admins are never overwritten, so a password
+changed in the UI is preserved). So `docker compose build && docker compose up -d` gives you a working
+login immediately at `https://<domain>` with `admin@<domain>` / `ADMIN_PASSWORD`.
+
+To reset/create an admin manually at any time:
 
 ```bash
 ./scripts/create_admin.sh admin@yourdomain.org
