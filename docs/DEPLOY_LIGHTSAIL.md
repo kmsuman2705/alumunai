@@ -67,8 +67,11 @@ Set at least:
 | `ADMIN_PASSWORD` | Password for the first admin (8+ chars, letters and digits) |
 | `SSL_ENABLED` | `false` initially, changed to `true` by `scripts/init_ssl.sh` |
 
-`ENVIRONMENT=production` and `SEED_SAMPLE_DATA=false` are set in the example — keep them so sample users are
-never created and cookies are secure.
+`ENVIRONMENT=production` keeps cookies secure and disables API docs. By default
+`SEED_SAMPLE_DATA=true` + `ALLOW_DEMO_DATA=true` seed a demo school, sample users and the bundled images/banners
+so the portal is populated immediately after `docker compose build && docker compose up -d` (generated
+`SEED_*_PASSWORD` values are written to `.env`). For a clean real-only production site, set both to `false`
+and remove the `backend_data` volume before starting.
 
 ## 3. Build and start
 

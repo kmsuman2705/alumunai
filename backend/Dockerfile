@@ -17,6 +17,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=1001:1001 app ./app
 COPY --chown=1001:1001 entrypoint.py .
+# Bundled demo images (copied into the data volume on startup only when ALLOW_DEMO_DATA=true).
+COPY --chown=1001:1001 data/uploads ./sample_uploads
 
 # Data (SQLite DB + local uploads) lives in a mounted volume owned by uid 1001.
 RUN mkdir -p /app/data && chown -R 1001:1001 /app

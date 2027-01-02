@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     smtp_password: Optional[str] = None
     smtp_from: str = "noreply@schoolalumni.edu.in"
 
+    # Allows sample users/school/content to be seeded even when ENVIRONMENT=production
+    # (useful for demos on Lightsail). Off by default; set ALLOW_DEMO_DATA=true + SEED_SAMPLE_DATA=true.
+    allow_demo_data: bool = False
+
     # First administrator, created automatically on startup in production when no admin exists yet.
     # Set ADMIN_EMAIL and ADMIN_PASSWORD in .env (docker-compose.yml passes them to the backend).
     admin_email: Optional[str] = None

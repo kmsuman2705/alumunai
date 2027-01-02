@@ -37,6 +37,8 @@ cp .env.deploy.example .env      # set DOMAIN, SECRET_KEY, FRONTEND_URL, ADMIN_P
 ./scripts/deploy.sh down         # stop containers (data is kept)
 ```
 
+The Lightsail setup also seeds a demo school with images/banners and sample users by default
+(`SEED_SAMPLE_DATA=true`, `ALLOW_DEMO_DATA=true`); set both to `false` for a clean production database.
 See [docs/DEPLOY_LIGHTSAIL.md](docs/DEPLOY_LIGHTSAIL.md) for the full Lightsail setup.
 
 ## Features by role

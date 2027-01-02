@@ -73,8 +73,21 @@ set_env ADMIN_EMAIL     "${ADMIN_EMAIL}"
 set_env ADMIN_PASSWORD  "${ADMIN_PASSWORD}"
 set_env SMTP_FROM       "noreply@${DOMAIN}"
 set_env ENVIRONMENT     "production"
-set_env SEED_SAMPLE_DATA "false"
+set_env SEED_SAMPLE_DATA "true"
+set_env ALLOW_DEMO_DATA  "true"
 set_env SSL_ENABLED     "false"
+
+# Passwords for the seeded sample users (demo school, staff, news, events, images).
+gen_pw() {
+  python3 -c 'import secrets,string; a=string.ascii_letters+string.digits; print("".join(secrets.choice(a) for _ in range(16)))' 2>/dev/null || \
+    openssl rand -base64 12 | tr -d '\n+/='
+}
+for key in SEED_ADMIN_PASSWORD SEED_MEO_PASSWORD SEED_HEADMASTER_PASSWORD SEED_STUDENT_PASSWORD SEED_ALUMNI_PASSWORD; do
+  current="$(grep "^${key}=" .env | cut -d= -f2- || true)"
+  if [[ -z "${current}" ]]; then
+    set_env "$key" "$(gen_pw)"
+  fi
+done
 
 # --- 3. Point the domain at this server's public IP -------------------------
 if [[ -z "${PUBLIC_IP:-}" ]]; then
@@ -146,6 +159,14 @@ echo "  Portal is live at:  https://${DOMAIN}"
 echo "  Admin login:        ${ADMIN_EMAIL}"
 echo "  Admin password:     ${ADMIN_PASSWORD}   (also saved in .env)"
 echo "  Health check:       https://${DOMAIN}/api/health"
+echo
+echo "  Demo sample logins (seeded automatically with images/banners):"
+echo "    admin@schoolalumni.edu.in      -> SEED_ADMIN_PASSWORD"
+echo "    meo@district.edu.in            -> SEED_MEO_PASSWORD"
+echo "    headmaster@ghshyd.edu.in       -> SEED_HEADMASTER_PASSWORD"
+echo "    student1@alumni.edu.in         -> SEED_STUDENT_PASSWORD"
+echo "    alumni1@alumni.edu.in          -> SEED_ALUMNI_PASSWORD"
+echo "    (passwords are in .env: grep '^SEED_' .env)"
 echo "================================================================"
 echo "  Stop:   ./scripts/deploy.sh down"
 echo "  Start:  ./scripts/deploy.sh up"

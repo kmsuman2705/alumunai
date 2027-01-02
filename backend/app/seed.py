@@ -2,6 +2,8 @@
 ENVIRONMENT=local and SEED_SAMPLE_DATA=true. Sample users are for local development only and
 MUST NOT exist in production. Their passwords come from the SEED_*_PASSWORD settings, never from code."""
 import logging
+import os
+import shutil
 from datetime import date, timedelta
 
 from sqlalchemy import select
@@ -217,10 +219,33 @@ def seed_sample_data(db: Session) -> None:
     logger.info("Sample data ready")
 
 
+def copy_demo_uploads() -> None:
+    """Copies the bundled sample images into the data volume (only if missing)."""
+    src = os.environ.get("SAMPLE_UPLOADS_DIR", "/app/sample_uploads")
+    if not os.path.isdir(src):
+        return
+    dst_base = os.path.abspath(settings.upload_dir)
+    count = 0
+    for folder in os.listdir(src):
+        folder_src = os.path.join(src, folder)
+        if not os.path.isdir(folder_src):
+            continue
+        folder_dst = os.path.join(dst_base, folder)
+        os.makedirs(folder_dst, exist_ok=True)
+        for name in os.listdir(folder_src):
+            target = os.path.join(folder_dst, name)
+            if not os.path.exists(target):
+                shutil.copy2(os.path.join(folder_src, name), target)
+                count += 1
+    if count:
+        logger.info("Copied %d bundled demo images into %s", count, dst_base)
+
+
 def run(db: Session) -> None:
     seed_locations(db)
     if settings.seed_sample_data:
-        if settings.is_local:
+        if settings.is_local or settings.allow_demo_data:
             seed_sample_data(db)
+            copy_demo_uploads()
         else:
-            logger.warning("SEED_SAMPLE_DATA ignored: sample users are only created when ENVIRONMENT=local")
+            logger.warning("SEED_SAMPLE_DATA ignored: set ALLOW_DEMO_DATA=true to seed demo data in production")
