@@ -13,6 +13,7 @@ from .config import get_settings
 from .location_data import DISTRICTS, STATE
 from .models import (AlumniOffering, AlumniProfile, District, Donor, Event, Facility, Mandal, News, RegStatus, Role,
                      School, SchoolNeed, Staff, State, User, utcnow)
+from . import storage
 from .security import hash_password
 
 logger = logging.getLogger("seed")
@@ -241,11 +242,80 @@ def copy_demo_uploads() -> None:
         logger.info("Copied %d bundled demo images into %s", count, dst_base)
 
 
+def link_demo_images(db: Session) -> None:
+    """Links the bundled demo images to the sample school's records.
+
+    Only fills fields that are still empty, so it is safe to run on an existing
+    database and never overwrites images uploaded by an administrator.
+    """
+    school = db.scalar(select(School).where(School.code == "SGGZPHS-MAM"))
+    if not school:
+        return
+
+    def media(folder: str, filename: str) -> Optional[str]:
+        url = f"/api/media/{folder}/{filename}"
+        return url if storage.local_path(f"{folder}/{filename}") else None
+
+    banner = media("schools", "23c9b94167484a0e8c34d3768ff481a5.png")
+    logo = media("schools", "b15349f0408e4052bd2d69c9211b319e.png")
+    hm_photo = media("schools", "5057fa58823448b1ac864eecdff57076.jpg")
+    staff_photos = [media("staff", "73326788c426424e84ee36429ecea9a0.png"),
+                    media("staff", "d418100f88494a599a9a4caa6fed5983.png")]
+    facility_photos = [media("facilities", "f0fb63aede0a4b8686e9b09e00db1069.png"),
+                       media("facilities", "c288d102487e412aa03508ce6394f708.png"),
+                       media("facilities", "999924bacf2447c9adc9eb935b02ffe4.jpg"),
+                       media("facilities", "999883072561479c97b95cd27e9d149f.jpg")]
+    event_banner = media("events", "09fbabea512b4a0184a629d97617e3b9.png")
+    profile_photos = [media("profiles", "1f9677c89f7144c0b03f8c8de8ff527f.png"),
+                      media("profiles", "4e7f8070dd8c47b2abed08efe418dac2.png")]
+
+    changed = False
+    if banner and not school.banner_url:
+        school.banner_url, changed = banner, True
+    if logo and not school.logo_url:
+        school.logo_url, changed = logo, True
+    if hm_photo and not school.headmaster_photo_url:
+        school.headmaster_photo_url, changed = hm_photo, True
+
+    for idx, s in enumerate(db.scalars(select(Staff).where(Staff.school_id == school.id).order_by(Staff.id))):
+        if idx < len(staff_photos) and staff_photos[idx] and not s.photo_url:
+            s.photo_url, changed = staff_photos[idx], True
+
+    facility_photos = [p for p in facility_photos if p]
+    for idx, f in enumerate(db.scalars(select(Facility).where(Facility.school_id == school.id).order_by(Facility.id))):
+        if not f.photos and facility_photos:
+            f.photos = facility_photos[idx * 2:(idx + 1) * 2] or facility_photos[:1]
+            changed = True
+
+    for idx, n in enumerate(db.scalars(select(News).where(News.school_id == school.id).order_by(News.id))):
+        pic = (facility_photos + [banner, event_banner])[idx % len(facility_photos + [banner, event_banner])] if (facility_photos or banner) else None
+        if pic and not n.image_url:
+            n.image_url, changed = pic, True
+
+    for e in db.scalars(select(Event).where(Event.school_id == school.id)):
+        if event_banner and not e.banner_url:
+            e.banner_url, changed = event_banner, True
+
+    for d in db.scalars(select(Donor).where(Donor.school_id == school.id)):
+        if profile_photos[0] and not d.photo_url:
+            d.photo_url, changed = profile_photos[0], True
+
+    for idx, email in enumerate(["alumni1@alumni.edu.in", "alumni2@alumni.edu.in"]):
+        u = db.scalar(select(User).where(User.email == email))
+        if u and idx < len(profile_photos) and profile_photos[idx] and not u.photo_url:
+            u.photo_url, changed = profile_photos[idx], True
+
+    if changed:
+        db.commit()
+        logger.info("Demo images linked to sample records")
+
+
 def run(db: Session) -> None:
     seed_locations(db)
     if settings.seed_sample_data:
         if settings.is_local or settings.allow_demo_data:
             seed_sample_data(db)
             copy_demo_uploads()
+            link_demo_images(db)
         else:
             logger.warning("SEED_SAMPLE_DATA ignored: set ALLOW_DEMO_DATA=true to seed demo data in production")
