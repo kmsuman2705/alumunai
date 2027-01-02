@@ -1,10 +1,11 @@
-"""Idempotent seeding. Locations are always seeded; sample users/content only when
-ENVIRONMENT=local and SEED_SAMPLE_DATA=true. Sample users are for local development only and
-MUST NOT exist in production. Their passwords come from the SEED_*_PASSWORD settings, never from code."""
+"""Idempotent seeding. Locations are always seeded; sample users/content are seeded when
+SEED_SAMPLE_DATA=true and either ENVIRONMENT=local or ALLOW_DEMO_DATA=true (for demos).
+Their passwords come from the SEED_*_PASSWORD settings, never from code."""
 import logging
 import os
 import shutil
 from datetime import date, timedelta
+from typing import Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -287,8 +288,9 @@ def link_demo_images(db: Session) -> None:
             f.photos = facility_photos[idx * 2:(idx + 1) * 2] or facility_photos[:1]
             changed = True
 
+    news_pics = [p for p in facility_photos + [banner, event_banner] if p]
     for idx, n in enumerate(db.scalars(select(News).where(News.school_id == school.id).order_by(News.id))):
-        pic = (facility_photos + [banner, event_banner])[idx % len(facility_photos + [banner, event_banner])] if (facility_photos or banner) else None
+        pic = news_pics[idx % len(news_pics)] if news_pics else None
         if pic and not n.image_url:
             n.image_url, changed = pic, True
 
@@ -315,7 +317,10 @@ def run(db: Session) -> None:
     if settings.seed_sample_data:
         if settings.is_local or settings.allow_demo_data:
             seed_sample_data(db)
-            copy_demo_uploads()
-            link_demo_images(db)
+            try:
+                copy_demo_uploads()
+                link_demo_images(db)
+            except Exception:
+                logger.warning("Demo image setup failed", exc_info=True)
         else:
             logger.warning("SEED_SAMPLE_DATA ignored: set ALLOW_DEMO_DATA=true to seed demo data in production")
